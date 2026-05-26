@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>農薬散布量計算</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+      background-color: #eef4e8;
+      color: #333;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; }
+
+    header {
+      background: linear-gradient(135deg, #4a7c59, #2d5a3d);
+      color: white;
+      padding: 22px 24px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 14px rgba(45, 90, 61, 0.3);
+    }
+
+    header h1 { font-size: 1.45rem; font-weight: 700; }
+    header p  { font-size: 0.82rem; opacity: 0.82; margin-top: 4px; }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+    }
+
+    .step-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #3a6347;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .step-badge {
+      background: #4a7c59;
+      color: white;
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Method selection cards */
+    .method-prompt {
+      font-size: 0.82rem;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    .method-select {
+      display: flex;
+      gap: 10px;
+    }
+
+    .method-card {
+      flex: 1;
+      border: 2px solid #e2e2e2;
+      border-radius: 12px;
+      padding: 16px 10px 14px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.18s;
+      user-select: none;
+    }
+
+    .method-card:hover {
+      border-color: #86b89a;
+      background: #f8fbf6;
+    }
+
+    .method-card.selected {
+      border-color: #4a7c59;
+      background: #eef4e8;
+    }
+
+    .method-letter {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #d0d0d0;
+      margin-bottom: 6px;
+      transition: color 0.18s;
+    }
+
+    .method-card.selected .method-letter { color: #4a7c59; }
+
+    .method-desc {
+      font-size: 0.76rem;
+      color: #aaa;
+      line-height: 1.45;
+      transition: color 0.18s;
+    }
+
+    .method-card.selected .method-desc { color: #5a8a6a; }
+
+    /* Divider between selection and inputs */
+    .method-divider {
+      border: none;
+      border-top: 2px solid #eef4e8;
+      margin: 20px 0;
+    }
+
+    /* Form */
+    .form-group { margin-bottom: 16px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+    .label-unit { font-weight: 400; color: #999; font-size: 0.78rem; }
+
+    .input-wrap { position: relative; }
+
+    .input-wrap input {
+      width: 100%;
+      padding: 10px 54px 10px 12px;
+      border: 2px solid #e2e2e2;
+      border-radius: 8px;
+      font-size: 1rem;
+      color: #333;
+      transition: border-color 0.18s;
+      background: white;
+      -moz-appearance: textfield;
+    }
+
+    .input-wrap input::-webkit-inner-spin-button,
+    .input-wrap input::-webkit-outer-spin-button { opacity: 0.5; }
+
+    .input-wrap input:focus { outline: none; border-color: #4a7c59; }
+
+    .unit {
+      position: absolute;
+      right: 11px; top: 50%;
+      transform: translateY(-50%);
+      color: #aaa;
+      font-size: 0.78rem;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 2px solid #e2e2e2;
+      border-radius: 8px;
+      font-size: 1rem;
+      color: #333;
+      background: white;
+      transition: border-color 0.18s;
+      cursor: pointer;
+    }
+
+    select:focus { outline: none; border-color: #4a7c59; }
+
+    /* Row list (Method B) */
+    .row-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+
+    .row-item { display: flex; align-items: center; gap: 8px; }
+
+    .row-num {
+      font-size: 0.78rem;
+      color: #aaa;
+      min-width: 42px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .btn-remove {
+      background: none;
+      border: 2px solid #e0e0e0;
+      border-radius: 7px;
+      width: 34px; height: 36px;
+      cursor: pointer;
+      color: #bbb;
+      font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.18s;
+      flex-shrink: 0;
+    }
+
+    .btn-remove:hover { border-color: #e44; color: #e44; }
+
+    .btn-add {
+      width: 100%;
+      padding: 9px;
+      background: none;
+      border: 2px dashed #86b89a;
+      border-radius: 8px;
+      color: #4a7c59;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.18s;
+    }
+
+    .btn-add:hover { background: #eef4e8; }
+
+    /* Info note */
+    .info-note {
+      background: #f4f9f1;
+      border-left: 4px solid #86b89a;
+      padding: 9px 13px;
+      border-radius: 0 8px 8px 0;
+      font-size: 0.8rem;
+      color: #666;
+      margin-top: 10px;
+      line-height: 1.5;
+    }
+
+    /* Travel time real-time display */
+    .travel-time-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #eef4e8;
+      border: 2px solid #86b89a;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-top: 18px;
+    }
+
+    .tt-label { font-size: 0.82rem; font-weight: 600; color: #4a7c59; margin-bottom: 3px; }
+    .tt-sub   { font-size: 0.74rem; color: #8aaa96; line-height: 1.4; }
+
+    .tt-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #2d5a3d;
+      white-space: nowrap;
+    }
+
+    .tt-unit { font-size: 0.95rem; font-weight: 400; margin-left: 2px; }
+
+    /* Pressure radio */
+    .radio-group { display: flex; gap: 10px; }
+
+    .radio-option { flex: 1; position: relative; }
+
+    .radio-option input[type="radio"] {
+      position: absolute; opacity: 0; width: 0; height: 0;
+    }
+
+    .radio-option label {
+      display: flex; align-items: center; justify-content: center;
+      padding: 10px;
+      border: 2px solid #e2e2e2;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.18s;
+      user-select: none;
+    }
+
+    .radio-option input[type="radio"]:checked + label {
+      border-color: #4a7c59;
+      background: #eef4e8;
+      color: #3a6347;
+    }
+
+    /* Calculate button */
+    .btn-calc {
+      width: 100%;
+      padding: 15px;
+      background: #4a7c59;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.1s;
+      letter-spacing: 0.03em;
+    }
+
+    .btn-calc:hover  { background: #3a6347; }
+    .btn-calc:active { transform: scale(0.98); }
+
+    /* Result */
+    .result-card {
+      background: linear-gradient(135deg, #4a7c59, #2d5a3d);
+      color: white;
+      border-radius: 14px;
+      padding: 26px 22px;
+      margin-top: 18px;
+      box-shadow: 0 6px 20px rgba(45, 90, 61, 0.35);
+      display: none;
+    }
+
+    .result-card.visible { display: block; }
+
+    .result-main { text-align: center; padding: 10px 0 18px; }
+    .result-label { font-size: 0.88rem; opacity: 0.8; margin-bottom: 10px; }
+
+    .result-value {
+      font-size: 3.2rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .result-unit { font-size: 1.2rem; opacity: 0.85; margin-left: 4px; }
+
+    .result-divider {
+      border: none;
+      border-top: 1px solid rgba(255,255,255,0.25);
+      margin: 0 0 16px;
+    }
+
+    .result-details {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      text-align: center;
+    }
+
+    .detail-label { font-size: 0.73rem; opacity: 0.72; margin-bottom: 3px; }
+    .detail-value { font-size: 1.05rem; font-weight: 600; }
+
+    @media (max-width: 500px) {
+      body { padding: 12px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .result-details { grid-template-columns: 1fr; gap: 8px; }
+      .result-value { font-size: 2.6rem; }
+      .method-desc { font-size: 0.7rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>農薬散布量計算</h1>
+    <p>果樹栽培向け &#x2014; 必要農薬量を簡単に算出</p>
+  </header>
+
+  <!-- Step 1 -->
+  <div class="card">
+    <div class="step-title">
+      <div class="step-badge">1</div>
+      走行時間の決定
+    </div>
+
+    <p class="method-prompt">計算方法を選択してください</p>
+    <div class="method-select">
+      <div class="method-card" id="optA" onclick="selectMethod('A')">
+        <div class="method-letter">A</div>
+        <div class="method-desc">走行時間を<br>直接入力</div>
+      </div>
+      <div class="method-card" id="optB" onclick="selectMethod('B')">
+        <div class="method-letter">B</div>
+        <div class="method-desc">走行経路から<br>算出</div>
+      </div>
+      <div class="method-card" id="optC" onclick="selectMethod('C')">
+        <div class="method-letter">C</div>
+        <div class="method-desc">圃場面積から<br>算出</div>
+      </div>
+    </div>
+
+    <!-- Input area: shown only after a method is selected -->
+    <div id="methodInputs" style="display:none">
+      <hr class="method-divider">
+
+      <!-- Panel A -->
+      <div id="panelA" style="display:none">
+        <div class="form-group">
+          <label>走行時間 <span class="label-unit">（分）</span></label>
+          <div class="input-wrap">
+            <input type="number" id="timeA" min="0" step="0.1" placeholder="例: 30"
+                   oninput="updateTravelTime()">
+            <span class="unit">min.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel B -->
+      <div id="panelB" style="display:none">
+        <div class="form-group">
+          <label>各走行列の長さ <span class="label-unit">（m）</span></label>
+          <div class="row-list" id="rowList">
+            <div class="row-item">
+              <span class="row-num">列 1</span>
+              <div class="input-wrap" style="flex:1">
+                <input type="number" class="row-len" min="0" step="0.1" placeholder="例: 100"
+                       oninput="updateTravelTime()">
+                <span class="unit">m</span>
+              </div>
+              <button class="btn-remove" onclick="removeRow(this)" title="削除">&#x00D7;</button>
+            </div>
+          </div>
+          <button class="btn-add" onclick="addRow()">＋ 列を追加</button>
+          <div class="info-note">樹列間を走行する各経路の長さを入力してください。</div>
+        </div>
+        <div class="form-group">
+          <label>走行速度 <span class="label-unit">（km/h）</span></label>
+          <div class="input-wrap">
+            <input type="number" id="speedB" min="0.1" step="0.1" placeholder="例: 2.5"
+                   oninput="updateTravelTime()">
+            <span class="unit">km/h</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel C -->
+      <div id="panelC" style="display:none">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>圃場面積 <span class="label-unit">（a）</span></label>
+            <div class="input-wrap">
+              <input type="number" id="areaC" min="0" step="0.1" placeholder="例: 50"
+                     oninput="updateTravelTime()">
+              <span class="unit">a</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>樹列間隔 <span class="label-unit">（m）</span></label>
+            <div class="input-wrap">
+              <input type="number" id="spacingC" min="0.1" step="0.1" value="4.5"
+                     oninput="updateTravelTime()">
+              <span class="unit">m</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>走行速度 <span class="label-unit">（km/h）</span></label>
+          <div class="input-wrap">
+            <input type="number" id="speedC" min="0.1" step="0.1" placeholder="例: 2.5"
+                   oninput="updateTravelTime()">
+            <span class="unit">km/h</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-time travel time display -->
+      <div class="travel-time-box" id="travelTimeBox" style="display:none">
+        <div class="tt-left">
+          <div class="tt-label">走行時間</div>
+          <div class="tt-sub" id="ttSub"></div>
+        </div>
+        <div class="tt-value" id="ttValue">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="card">
+    <div class="step-title">
+      <div class="step-badge">2</div>
+      ノズルの設定
+    </div>
+
+    <div class="form-group">
+      <label>ノズル圧力</label>
+      <div class="radio-group">
+        <div class="radio-option">
+          <input type="radio" name="pressure" id="p10" value="1.0" checked onchange="updateFlowDisplay()">
+          <label for="p10">1.0 MPa</label>
+        </div>
+        <div class="radio-option">
+          <input type="radio" name="pressure" id="p15" value="1.5" onchange="updateFlowDisplay()">
+          <label for="p15">1.5 MPa</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>ノズル径</label>
+      <select id="nozzleDia" onchange="updateFlowDisplay()">
+        <option value="1.0">1.0φ</option>
+        <option value="1.1">1.1φ</option>
+        <option value="1.2">1.2φ</option>
+        <option value="1.3">1.3φ</option>
+        <option value="1.4">1.4φ</option>
+        <option value="1.5">1.5φ</option>
+        <option value="1.6">1.6φ</option>
+        <option value="1.8">1.8φ</option>
+      </select>
+    </div>
+
+    <div class="info-note" id="flowDisplay">ノズル流量：— L/min.</div>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="card">
+    <div class="step-title">
+      <div class="step-badge">3</div>
+      ノズル数と計算
+    </div>
+
+    <div class="form-group">
+      <label>搭載ノズル数 <span class="label-unit">（個）</span></label>
+      <div class="input-wrap">
+        <input type="number" id="nozzleCount" min="1" step="1" placeholder="例: 8">
+        <span class="unit">個</span>
+      </div>
+    </div>
+
+    <button class="btn-calc" onclick="calculate()">農薬量を計算する</button>
+
+    <!-- Result: shown below the button -->
+    <div class="result-card" id="resultCard">
+      <div class="result-main">
+        <div class="result-label">必要農薬量（合計）</div>
+        <span class="result-value" id="rTotal">—</span><span class="result-unit">L</span>
+      </div>
+      <hr class="result-divider">
+      <div class="result-details">
+        <div>
+          <div class="detail-label">走行時間</div>
+          <div class="detail-value" id="rTime">—</div>
+        </div>
+        <div>
+          <div class="detail-label">ノズル流量</div>
+          <div class="detail-value"><span id="rFlow">—</span> L/min</div>
+        </div>
+        <div>
+          <div class="detail-label">ノズル数</div>
+          <div class="detail-value"><span id="rNozzles">—</span> 個</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer style="text-align:center; padding: 20px 0 8px; font-size: 0.76rem; color: #9aaa9a;">
+  &copy; <span id="copyrightYear"></span> <a href="https://aska-intelligence.com/smartnogyo/" target="_blank" rel="noopener noreferrer" style="color: #7aaa8a; text-decoration: none;">Aska Intelligence</a>
+</footer>
+
+<script>
+  function formatTime(totalMin) {
+    const min = Math.floor(totalMin);
+    const sec = Math.round((totalMin - min) * 60);
+    if (sec === 60) return `${min + 1}分 0秒`;
+    return sec > 0 ? `${min}分 ${sec}秒` : `${min}分`;
+  }
+
+  const FLOW = {
+    '1.0': { '1.0': 1.49, '1.5': 1.83 },
+    '1.1': { '1.0': 1.78, '1.5': 2.18 },
+    '1.2': { '1.0': 2.15, '1.5': 2.63 },
+    '1.3': { '1.0': 2.37, '1.5': 2.90 },
+    '1.4': { '1.0': 2.77, '1.5': 3.39 },
+    '1.5': { '1.0': 3.10, '1.5': 3.80 },
+    '1.6': { '1.0': 3.49, '1.5': 4.28 },
+    '1.8': { '1.0': 4.25, '1.5': 5.20 },
+  };
+
+  let currentMethod = null;
+  let rowCount = 1;
+
+  function selectMethod(m) {
+    currentMethod = m;
+    ['A', 'B', 'C'].forEach(id => {
+      document.getElementById('opt' + id).classList.toggle('selected', id === m);
+      document.getElementById('panel' + id).style.display = id === m ? 'block' : 'none';
+    });
+    document.getElementById('methodInputs').style.display = 'block';
+    updateTravelTime();
+  }
+
+  function addRow() {
+    rowCount++;
+    const list = document.getElementById('rowList');
+    const item = document.createElement('div');
+    item.className = 'row-item';
+    item.innerHTML = `
+      <span class="row-num">列 ${rowCount}</span>
+      <div class="input-wrap" style="flex:1">
+        <input type="number" class="row-len" min="0" step="0.1" placeholder="例: 100"
+               oninput="updateTravelTime()">
+        <span class="unit">m</span>
+      </div>
+      <button class="btn-remove" onclick="removeRow(this)" title="削除">&#x00D7;</button>`;
+    list.appendChild(item);
+  }
+
+  function removeRow(btn) {
+    const list = document.getElementById('rowList');
+    if (list.children.length <= 1) return;
+    btn.closest('.row-item').remove();
+    list.querySelectorAll('.row-num').forEach((el, i) => { el.textContent = `列 ${i + 1}`; });
+    rowCount = list.children.length;
+    updateTravelTime();
+  }
+
+  function updateTravelTime() {
+    const box   = document.getElementById('travelTimeBox');
+    const valEl = document.getElementById('ttValue');
+    const subEl = document.getElementById('ttSub');
+
+    let travelMin = null;
+    let subText   = '';
+
+    if (currentMethod === 'A') {
+      const v = parseFloat(document.getElementById('timeA').value);
+      if (v > 0) travelMin = v;
+
+    } else if (currentMethod === 'B') {
+      const lengths = Array.from(document.querySelectorAll('.row-len'))
+        .map(el => parseFloat(el.value)).filter(v => v > 0);
+      const speed = parseFloat(document.getElementById('speedB').value);
+      if (lengths.length > 0 && speed > 0) {
+        const dist     = lengths.reduce((a, b) => a + b, 0);
+        const speedMpm = speed * 1000 / 60;
+        travelMin = dist / speedMpm;
+        subText = `総走行距離 ${dist.toFixed(1)} m ÷ ${speedMpm.toFixed(2)} m/min.`;
+      }
+
+    } else if (currentMethod === 'C') {
+      const area    = parseFloat(document.getElementById('areaC').value);
+      const spacing = parseFloat(document.getElementById('spacingC').value);
+      const speed   = parseFloat(document.getElementById('speedC').value);
+      if (area > 0 && spacing > 0 && speed > 0) {
+        const dist     = (area * 100) / spacing;
+        const speedMpm = speed * 1000 / 60;
+        travelMin = dist / speedMpm;
+        subText = `推定走行距離 ${dist.toFixed(1)} m ÷ ${speedMpm.toFixed(2)} m/min.`;
+      }
+    }
+
+    if (travelMin !== null) {
+      valEl.textContent  = formatTime(travelMin);
+      subEl.textContent  = subText;
+      box.style.display  = 'flex';
+    } else {
+      box.style.display  = 'none';
+    }
+  }
+
+  function getFlowRate() {
+    const dia  = document.getElementById('nozzleDia').value;
+    const pres = document.querySelector('input[name="pressure"]:checked').value;
+    return FLOW[dia][pres];
+  }
+
+  function updateFlowDisplay() {
+    document.getElementById('flowDisplay').textContent = `ノズル流量：${getFlowRate()} L/min.`;
+  }
+
+  function calculate() {
+    if (!currentMethod) { alert('走行時間の計算方法（A・B・C）を選択してください。'); return; }
+
+    let travelMin;
+
+    if (currentMethod === 'A') {
+      const v = parseFloat(document.getElementById('timeA').value);
+      if (!(v > 0)) { alert('走行時間を入力してください。'); return; }
+      travelMin = v;
+
+    } else if (currentMethod === 'B') {
+      const lengths = Array.from(document.querySelectorAll('.row-len'))
+        .map(el => parseFloat(el.value)).filter(v => v > 0);
+      if (lengths.length === 0) { alert('走行列の長さを1つ以上入力してください。'); return; }
+      const speed = parseFloat(document.getElementById('speedB').value);
+      if (!(speed > 0)) { alert('走行速度を入力してください。'); return; }
+      travelMin = lengths.reduce((a, b) => a + b, 0) / (speed * 1000 / 60);
+
+    } else {
+      const area    = parseFloat(document.getElementById('areaC').value);
+      const spacing = parseFloat(document.getElementById('spacingC').value);
+      const speed   = parseFloat(document.getElementById('speedC').value);
+      if (!(area > 0))    { alert('圃場面積を入力してください。'); return; }
+      if (!(spacing > 0)) { alert('樹列間隔を入力してください。'); return; }
+      if (!(speed > 0))   { alert('走行速度を入力してください。'); return; }
+      travelMin = ((area * 100) / spacing) / (speed * 1000 / 60);
+    }
+
+    const flow    = getFlowRate();
+    const nozzles = parseInt(document.getElementById('nozzleCount').value);
+    if (!(nozzles >= 1)) { alert('ノズル数を入力してください。'); return; }
+
+    const total = travelMin * flow * nozzles;
+
+    document.getElementById('rTotal').textContent   = total.toFixed(1);
+    document.getElementById('rTime').textContent    = formatTime(travelMin);
+    document.getElementById('rFlow').textContent    = flow;
+    document.getElementById('rNozzles').textContent = nozzles;
+
+    const card = document.getElementById('resultCard');
+    card.classList.add('visible');
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  document.getElementById('copyrightYear').textContent = new Date().getFullYear();
+  updateFlowDisplay();
+</script>
+</body>
+</html>
